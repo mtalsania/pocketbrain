@@ -1,0 +1,9 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "pocketbrain",
+  "main": "src/index.ts",
+  "compatibility_date": "2026-11-27",
+  "observability": { "enabled": true },
+  "upload_source_maps": true,
+  "vars": { "BOT_NAME": "Pocketbrain" }
+}
