@@ -1,0 +1,326 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Cloudflare Lab, Explained</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;700&family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;600&display=swap">
+<style>
+/* Layout: field-guide — one architecture map up top, then a module strip, each module a row of product cards with a 3-step drawn flow */
+:root{
+  --bg:#f5f6f8; --surface:#ffffff; --fg:#17202b; --muted:#5a6675; --line:#d9dee5;
+  --accent:#e8710a; --accent-soft:#fdebd9; --edge:#2f6fd6; --edge-soft:#e2ecfb;
+  --store:#2b8a62; --store-soft:#dff1e8; --ai:#8a4fd1; --ai-soft:#efe5fb; --warn:#b4401c;
+  --display:"Space Grotesk",system-ui,sans-serif; --body:"Inter",system-ui,sans-serif; --mono:"JetBrains Mono",ui-monospace,monospace;
+}
+@media (prefers-color-scheme: dark){:root:not([data-theme="light"]){
+  --bg:#11161d; --surface:#18202a; --fg:#e7ecf2; --muted:#9aa7b6; --line:#2a3542;
+  --accent:#ff9a3d; --accent-soft:#3a2712; --edge:#6ea1f5; --edge-soft:#1a2a44;
+  --store:#5cc495; --store-soft:#14302a; --ai:#b48cf0; --ai-soft:#2a1f3d; --warn:#ff8a65; color-scheme:dark}}
+:root[data-theme="dark"]{
+  --bg:#11161d; --surface:#18202a; --fg:#e7ecf2; --muted:#9aa7b6; --line:#2a3542;
+  --accent:#ff9a3d; --accent-soft:#3a2712; --edge:#6ea1f5; --edge-soft:#1a2a44;
+  --store:#5cc495; --store-soft:#14302a; --ai:#b48cf0; --ai-soft:#2a1f3d; --warn:#ff8a65; color-scheme:dark}
+*{box-sizing:border-box}
+body{background:var(--bg);color:var(--fg);font-family:var(--body);font-size:15px;line-height:1.55}
+.wrap{max-width:1180px;margin:0 auto;padding-block:32px 64px;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));display:grid;gap:40px}
+h1,h2,h3{font-family:var(--display);text-wrap:balance;margin:0}
+h1{font-size:clamp(30px,5vw,46px);line-height:1.08;letter-spacing:-.01em}
+.lede{max-width:66ch;color:var(--muted);margin:10px 0 0;font-size:16px}
+.eyebrow{font-family:var(--mono);font-size:12px;letter-spacing:.08em;text-transform:uppercase;color:var(--accent)}
+.legend{display:flex;flex-wrap:wrap;gap:8px 16px;margin-top:14px;font-size:13px;color:var(--muted)}
+.legend span{display:inline-flex;align-items:center;gap:6px}
+.dot{width:10px;height:10px;border-radius:3px;display:inline-block}
+.map{background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:18px;display:grid;gap:10px}
+.map-scroll{overflow-x:auto}
+.map svg{display:block;min-width:820px;width:100%;height:auto}
+.map p{margin:0;color:var(--muted);font-size:14px;max-width:80ch}
+nav.jump{display:flex;flex-wrap:wrap;gap:8px}
+nav.jump a{font-family:var(--mono);font-size:12px;text-decoration:none;color:var(--fg);border:1px solid var(--line);background:var(--surface);padding:5px 10px;border-radius:999px}
+nav.jump a:hover,nav.jump a:focus-visible{border-color:var(--accent);outline:none}
+.phase{display:flex;align-items:baseline;gap:12px;flex-wrap:wrap;border-top:2px solid var(--fg);padding-top:12px}
+.phase h2{font-size:22px}
+.phase span{color:var(--muted);font-size:14px}
+.module{display:grid;gap:14px;scroll-margin-top:16px}
+.mod-head{display:flex;gap:14px;align-items:baseline;flex-wrap:wrap}
+.mod-num{font-family:var(--mono);font-weight:600;color:var(--accent);font-size:14px}
+.mod-head h3{font-size:20px}
+.mod-head p{margin:0;color:var(--muted);font-size:14px;flex-basis:100%}
+.cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(330px,1fr));gap:14px}
+.card{background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:16px;display:grid;gap:10px;align-content:start;min-width:0}
+.card-top{display:flex;justify-content:space-between;gap:10px;align-items:baseline}
+.card h4{margin:0;font-family:var(--display);font-size:18px}
+.tag{font-family:var(--mono);font-size:11px;padding:2px 8px;border-radius:999px;white-space:nowrap}
+.tag.compute{background:var(--accent-soft);color:var(--accent)}
+.tag.edge{background:var(--edge-soft);color:var(--edge)}
+.tag.store{background:var(--store-soft);color:var(--store)}
+.tag.ai{background:var(--ai-soft);color:var(--ai)}
+.analogy{font-size:15px;margin:0}
+.analogy b{font-weight:600}
+.flow svg{width:100%;height:auto;display:block}
+dl{margin:0;display:grid;grid-template-columns:auto 1fr;gap:4px 10px;font-size:13.5px}
+dt{font-family:var(--mono);font-size:11px;letter-spacing:.06em;text-transform:uppercase;color:var(--muted);padding-top:2px}
+dd{margin:0;min-width:0}
+dd.trap{color:var(--warn)}
+code{font-family:var(--mono);font-size:.9em}
+footer{color:var(--muted);font-size:13px;border-top:1px solid var(--line);padding-top:14px}
+@media (max-width:420px){.cards{grid-template-columns:1fr}}
+</style>
+</head>
+<body>
+
+<div class="wrap">
+  <header>
+    <div class="eyebrow">Field guide · 13 modules · 31 products</div>
+    <h1>Cloudflare Lab, Explained</h1>
+    <p class="lede">Every product in your lab, drawn as one picture: an everyday analogy, how a request moves through it, and the job it does in Pocketbrain, the Telegram voice-memo bot you are building.</p>
+    <div class="legend">
+      <span><i class="dot" style="background:var(--accent)"></i>Compute: runs your code</span>
+      <span><i class="dot" style="background:var(--edge)"></i>Network and security: sits in front</span>
+      <span><i class="dot" style="background:var(--store)"></i>Storage and data</span>
+      <span><i class="dot" style="background:var(--ai)"></i>AI</span>
+    </div>
+  </header>
+
+  <section class="map" aria-label="How the whole lab fits together">
+    <div class="eyebrow">The whole lab on one page</div>
+    <div class="map-scroll">
+    <svg viewBox="0 0 900 400" role="img" aria-label="Architecture: a visitor's request passes DNS, WAF and Turnstile, and cache at the edge, reaches your Worker, which uses KV, D1, Durable Objects and R2 for data, Queues and Workflows for background jobs, and Workers AI with Vectorize through AI Gateway. Tunnel and Access protect an admin app on your laptop. Email Routing hands mail to an Email Worker.">
+      <defs>
+        <marker id="ah" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="var(--muted)"/></marker>
+      </defs>
+      <style>
+        .n rect{stroke-width:1.5}
+        .n text{font-family:var(--body);font-size:13px;font-weight:600;fill:var(--fg)}
+        .n .s{font-size:11px;font-weight:400;fill:var(--muted)}
+        .ln{stroke:var(--muted);stroke-width:1.5;fill:none}
+        .zone{fill:none;stroke:var(--line);stroke-dasharray:4 4;stroke-width:1.5}
+        .zl{font-family:var(--mono);font-size:11px;fill:var(--muted);letter-spacing:.05em}
+      </style>
+      <!-- zones -->
+      <rect class="zone" x="118" y="20" width="400" height="128" rx="12"/>
+      <text class="zl" x="132" y="40">AT THE EDGE · needs your domain (Modules 8, 10, 12)</text>
+      <rect class="zone" x="560" y="20" width="330" height="360" rx="12"/>
+      <text class="zl" x="574" y="40">BEHIND YOUR WORKER (Modules 3–7)</text>
+      <!-- visitor -->
+      <g class="n"><rect x="10" y="62" width="90" height="50" rx="25" fill="var(--surface)" stroke="var(--fg)"/><text x="55" y="92" text-anchor="middle">Telegram</text></g>
+      <!-- edge chain -->
+      <g class="n"><rect x="132" y="58" width="108" height="58" rx="8" fill="var(--edge-soft)" stroke="var(--edge)"/><text x="186" y="83" text-anchor="middle">DNS + Proxy</text><text class="s" x="186" y="101" text-anchor="middle">+ SSL/TLS</text></g>
+      <g class="n"><rect x="256" y="58" width="116" height="58" rx="8" fill="var(--edge-soft)" stroke="var(--edge)"/><text x="314" y="83" text-anchor="middle">WAF + Rate limit</text><text class="s" x="314" y="101" text-anchor="middle">Bots, Turnstile</text></g>
+      <g class="n"><rect x="388" y="58" width="116" height="58" rx="8" fill="var(--edge-soft)" stroke="var(--edge)"/><text x="446" y="83" text-anchor="middle">Cache + Rules</text><text class="s" x="446" y="101" text-anchor="middle">hit = done here</text></g>
+      <path class="ln" d="M100 87 H130" marker-end="url(#ah)"/>
+      <path class="ln" d="M240 87 H254" marker-end="url(#ah)"/>
+      <path class="ln" d="M372 87 H386" marker-end="url(#ah)"/>
+      <!-- worker -->
+      <g class="n"><rect x="250" y="190" width="200" height="74" rx="10" fill="var(--accent-soft)" stroke="var(--accent)" stroke-width="2"/><text x="350" y="220" text-anchor="middle" style="font-size:15px">Your Worker</text><text class="s" x="350" y="240" text-anchor="middle">code + static assets (M1–2)</text></g>
+      <path class="ln" d="M446 116 V150 H360 V188" marker-end="url(#ah)"/>
+      <!-- storage -->
+      <g class="n"><rect x="576" y="56" width="144" height="40" rx="8" fill="var(--store-soft)" stroke="var(--store)"/><text x="648" y="81" text-anchor="middle">KV · fast lookups</text></g>
+      <g class="n"><rect x="734" y="56" width="144" height="40" rx="8" fill="var(--store-soft)" stroke="var(--store)"/><text x="806" y="81" text-anchor="middle">D1 · SQL tables</text></g>
+      <g class="n"><rect x="576" y="106" width="144" height="40" rx="8" fill="var(--store-soft)" stroke="var(--store)"/><text x="648" y="131" text-anchor="middle">Durable Objects</text></g>
+      <g class="n"><rect x="734" y="106" width="144" height="40" rx="8" fill="var(--store-soft)" stroke="var(--store)"/><text x="806" y="131" text-anchor="middle">R2 · files</text></g>
+      <!-- async -->
+      <g class="n"><rect x="576" y="176" width="302" height="46" rx="8" fill="var(--accent-soft)" stroke="var(--accent)"/><text x="727" y="196" text-anchor="middle">Queues → Workflows</text><text class="s" x="727" y="212" text-anchor="middle">+ Cron Triggers: work done later</text></g>
+      <!-- ai -->
+      <g class="n"><rect x="576" y="244" width="302" height="62" rx="8" fill="var(--ai-soft)" stroke="var(--ai)"/><text x="727" y="266" text-anchor="middle">AI Gateway</text><text class="s" x="727" y="284" text-anchor="middle">→ Workers AI (models)</text><text class="s" x="727" y="298" text-anchor="middle">→ Vectorize (meaning search)</text></g>
+      <path class="ln" d="M450 214 H520 V76 H574" marker-end="url(#ah)"/>
+      <path class="ln" d="M520 126 H574"/>
+      <path class="ln" d="M450 228 H520 V199 H574" marker-end="url(#ah)"/>
+      <path class="ln" d="M450 244 H520 V275 H574" marker-end="url(#ah)"/>
+      <!-- observability -->
+      <g class="n"><rect x="576" y="322" width="302" height="44" rx="8" fill="var(--surface)" stroke="var(--muted)"/><text x="727" y="341" text-anchor="middle">Logs + Analytics (M13)</text><text class="s" x="727" y="357" text-anchor="middle">watches every box above</text></g>
+      <!-- tunnel / email -->
+      <g class="n"><rect x="20" y="300" width="200" height="60" rx="8" fill="var(--edge-soft)" stroke="var(--edge)"/><text x="120" y="324" text-anchor="middle">Access + Tunnel (M9)</text><text class="s" x="120" y="342" text-anchor="middle">admin app on your laptop</text></g>
+      <g class="n"><rect x="250" y="300" width="200" height="60" rx="8" fill="var(--edge-soft)" stroke="var(--edge)"/><text x="350" y="324" text-anchor="middle">Email Routing (M11)</text><text class="s" x="350" y="342" text-anchor="middle">incoming mail → Email Worker</text></g>
+      <path class="ln" d="M55 112 V298" marker-end="url(#ah)"/>
+      <path class="ln" d="M350 298 V266" marker-end="url(#ah)"/>
+    </svg>
+    </div>
+    <p>Read it left to right. A visitor hits the edge first, and anything the edge can answer (a cached page, a blocked bot) never reaches your code. What gets through runs in your Worker, which calls storage, background jobs and AI. The dashed boxes show which half of the lab each piece belongs to.</p>
+  </section>
+
+  <nav class="jump" id="jump" aria-label="Jump to module"></nav>
+  <main id="modules" style="display:grid;gap:40px"></main>
+
+  <footer>Free-tier limits are approximate as of November 2026 and change often. Check each product's pricing page before you rely on a number. Modules 1–7 run on workers.dev; Modules 8–12 need a domain on Cloudflare.</footer>
+</div>
+
+<script>
+// kind: compute | edge | store | ai. flow: three steps, "|" splits a label into two lines.
+let PHASES = [
+ {name:"Phase A", note:"No domain needed. Everything runs on workers.dev.", mods:[
+  {n:1, t:"Your first Worker", d:"Code that runs in 300+ cities, close to whoever calls it.", items:[
+   {p:"Workers", k:"compute", a:["A food truck fleet","Instead of one kitchen downtown, an identical truck parks in every neighborhood and cooks the moment someone orders."], f:["Visitor|request","Nearest city|runs your code","Response|in milliseconds"], lab:"Every page and API in the shortener is one Worker.", lim:"100k requests/day, ~10 ms CPU per request", trap:"CPU time, not waiting time. Waiting on a database is free; crunching a huge file is not."},
+   {p:"Wrangler", k:"compute", a:["The truck's dispatch radio","You never drive to each truck. You radio one order and every truck updates its menu."], f:["Your laptop|wrangler deploy","Cloudflare|new version","All cities|live in seconds"], lab:"How you create, test, deploy, tail and roll back the Worker.", lim:"Free, open source", trap:"Editing code in the dashboard makes it drift from your repo."},
+   {p:"Vars and Secrets", k:"compute", a:["Menu board vs the safe","The menu board is on display for anyone. The safe holds the cash and only the truck can open it."], f:["wrangler secret put|encrypted","Stored by|Cloudflare","env.API_KEY|at runtime"], lab:"API keys and admin passwords for later modules.", lim:"Free", trap:"Never put secrets in wrangler.jsonc vars or commit .dev.vars."},
+   {p:"Workers Logs", k:"compute", a:["The truck's dashcam","Every order and every mistake is recorded, so you can replay what went wrong."], f:["Request|hits Worker","console.log|+ errors","Dashboard / tail|search it"], lab:"Debug the error you cause on purpose in Module 1.", lim:"Free daily log allowance", trap:"Logs off by default; turn on observability in config."}
+  ]},
+  {n:2, t:"A website in front", d:"The same Worker serves your HTML, CSS and images.", items:[
+   {p:"Static Assets", k:"compute", a:["Pre-printed flyers","Most visitors just want the flyer. Hand it over instantly; only cook when they order something custom."], f:["GET /index.html|file match?","Yes: serve file|no code runs","No: run Worker|API routes"], lab:"The shortener's front page and form.", lim:"Static requests are free and unlimited", trap:"Pages still works but is the older path; learn Workers static assets."},
+   {p:"Workers Builds (Git CI)", k:"compute", a:["A print shop on autopilot","Drop a new design in the tray (push to GitHub) and fresh flyers go out without you lifting a finger."], f:["git push|to GitHub","Build runs|on Cloudflare","Preview URL|then production"], lab:"Every push deploys; every branch gets a preview link.", lim:"Limited free build minutes per month", trap:"Secrets set locally are not in the build; set them in the dashboard."}
+  ]},
+  {n:3, t:"Remember things", d:"Two ways to store the short links.", items:[
+   {p:"KV", k:"store", a:["Sticky notes copied to every branch office","Reading is instant everywhere. Changing a note takes up to a minute to reach every office."], f:["Write key|one place","Spreads out|≤ ~60 s","Read|fast everywhere"], lab:"Version 1 of the shortener: code → long URL.", lim:"100k reads/day, 1k writes/day, 1 GB", trap:"1k writes/day and stale reads. Counting clicks here is the wrong tool."},
+   {p:"D1", k:"store", a:["A proper filing cabinet with an index","Slower to walk to than a sticky note, but you can ask real questions: 'top 10 links this week'."], f:["Worker|SQL query","D1 (SQLite)|one primary","Rows back|exact answer"], lab:"Version 2: links and click counts in tables.", lim:"5M rows read/day, 100k written/day, 5 GB", trap:"A query without an index scans every row and burns your read allowance."}
+  ]},
+  {n:4, t:"Coordinate in real time", d:"When many visitors must agree on one number.", items:[
+   {p:"Durable Objects", k:"store", a:["One ticket booth per concert","Everyone buying for that concert goes to the same booth, so it never sells seat 12A twice."], f:["Many requests|same link ID","One object|in one place","One answer|no conflicts"], lab:"Per-link rate limiter and a live click counter over WebSockets.", lim:"Free on SQLite-backed objects, daily request allowance", trap:"One object handles one request at a time; don't funnel the whole app through one."}
+  ]},
+  {n:5, t:"Do work later", d:"Answer the visitor now, finish the heavy lifting in the background.", items:[
+   {p:"Queues", k:"compute", a:["The restaurant ticket rail","The waiter clips the order and goes back to the floor. The kitchen picks tickets off at its own pace."], f:["Click happens|send message","Queue|holds + retries","Consumer|writes to D1"], lab:"Click events go through a queue so redirects stay fast.", lim:"Small free daily allowance (verify on pricing page)", trap:"Messages can arrive twice. Make your consumer safe to repeat."},
+   {p:"Cron Triggers", k:"compute", a:["The closing-time alarm","At 2 AM every night the alarm rings and someone wipes the tables."], f:["Schedule|0 2 * * *","Worker wakes|scheduled()","Cleanup|old links"], lab:"Nightly job deletes expired links.", lim:"Free", trap:"Schedules run in UTC, not your local time."},
+   {p:"Workflows", k:"compute", a:["A checklist that survives a power cut","Each step is ticked off when done. If the lights go out, you restart at the next unticked box."], f:["Step 1|fetch page","Step 2|summarize","Step 3|save result"], lab:"Multi-step 'analyze this link' job with automatic retries.", lim:"Included on free", trap:"Each step must be safe to re-run; side effects belong inside steps."}
+  ]},
+  {n:6, t:"Add AI", d:"Models, search by meaning, and a meter on every call. Buy your domain after this module.", items:[
+   {p:"Workers AI", k:"ai", a:["A rented expert on call","You don't hire a translator full-time. You call one per job and pay per minute."], f:["Worker|env.AI.run()","Model on GPU|nearby city","Answer|text or vector"], lab:"'Summarize this link' button.", lim:"10k neurons/day", trap:"Big models eat the daily allowance in a few dozen calls."},
+   {p:"Vectorize", k:"ai", a:["A librarian who knows what books are about","Ask for 'cheap flights' and get the page titled 'budget travel', even with no shared words."], f:["Text|→ embedding","Vectorize|nearest match","Results|by meaning"], lab:"Search your saved links by topic, not exact words.", lim:"Small free allowance of stored vectors and queries", trap:"Index dimensions must match the embedding model exactly."},
+   {p:"AI Gateway", k:"ai", a:["A switchboard with a call log","Every AI call goes through one desk that logs it, caches repeat questions and caps the bill."], f:["Worker|AI request","Gateway|log, cache, limit","Model|Workers AI or other"], lab:"See every AI call, cache repeats, set rate limits.", lim:"Core features free", trap:"Caching only helps identical prompts."}
+  ]},
+  {n:7, t:"Store files", d:"Uploads, without paying to download them.", items:[
+   {p:"R2", k:"store", a:["A self-storage unit with free pickups","You pay a little for the space. Taking boxes out costs nothing, unlike other warehouses that charge per trip."], f:["Upload|signed URL","R2 bucket|private","Download|$0 egress"], lab:"Attach files to short links.", lim:"10 GB, 1M writes + 10M reads/month", trap:"Needs a card on file and there is no spend cap. Keep buckets private."}
+  ]}
+ ]},
+ {name:"Phase B", note:"Needs a domain whose nameservers point to Cloudflare.", mods:[
+  {n:8, t:"Put it on your domain", d:"Cloudflare becomes the front door for yourdomain.com.", items:[
+   {p:"DNS", k:"edge", a:["The phone book","People look up your name and get a number. Cloudflare now owns your page in the book."], f:["Browser|go.yourdomain.com?","Cloudflare DNS|answers","IP|of Cloudflare edge"], lab:"go.yourdomain.com points at the Worker.", lim:"Free, unlimited records", trap:"Changing nameservers can take hours; do it before you need it."},
+   {p:"Proxy (orange cloud)", k:"edge", a:["A receptionist in the lobby","Visitors talk to the receptionist, never your private office number. Grey cloud = you hand out your direct line."], f:["Visitor|→ edge","Edge|filters, caches","Origin|hidden IP"], lab:"Everything in Modules 9–10 only works on orange-cloud records.", lim:"Free", trap:"Grey-cloud records skip the WAF and cache entirely."},
+   {p:"SSL/TLS", k:"edge", a:["Sealed envelopes on both legs","Full (strict) seals the letter to the lobby and from the lobby to your office. Flexible seals only the first leg."], f:["Browser|HTTPS","Edge|valid cert","Origin|HTTPS, verified"], lab:"Free certificate for your domain; set Full (strict).", lim:"Universal SSL free", trap:"Flexible mode causes redirect loops and is fake security."}
+  ]},
+  {n:9, t:"Make it fast", d:"Answer from the edge so your code runs less.", items:[
+   {p:"Cache + Cache Rules", k:"edge", a:["The corner shop's shelf stock","Popular items sit on the shelf. Only rare orders go back to the warehouse."], f:["Request|cache key","HIT|served at edge","MISS|fetch, then store"], lab:"Cache the homepage and redirect lookups; read cf-cache-status.", lim:"Free, 10 Cache Rules", trap:"Pages with cookies or private data must never be cached."},
+   {p:"Redirect + Transform Rules", k:"edge", a:["Signposts and a mailroom stamp","Signposts send people to the new address. The stamp adds or removes info on every letter."], f:["Request|matches rule","Rewrite|URL or headers","Continue|or redirect"], lab:"www → apex redirect, security headers on every response.", lim:"Free, small rule counts", trap:"Page Rules are legacy; build new things in Rules."}
+  ]},
+  {n:10, t:"Lock it down", d:"Layers that stop bad traffic before it costs you anything.", items:[
+   {p:"WAF custom rules", k:"edge", a:["The bouncer's list","'No one from this country, no one without a ticket, no one on this path.'"], f:["Request|checked","Rule match|block / challenge","Pass|continue"], lab:"Block /admin from outside your country; block odd user agents.", lim:"5 custom rules + free managed ruleset", trap:"Test in Log mode first; a bad rule blocks you too."},
+   {p:"Rate limiting", k:"edge", a:["A turnstile that counts","More than 20 people per 10 seconds through this gate? The next one waits."], f:["Same IP|many requests","Counter|over limit?","Block|for a while"], lab:"Cap POSTs to the shorten endpoint.", lim:"1 rule, 10-second window", trap:"Shared IPs (offices, mobile carriers) can trip it for real users."},
+   {p:"Bot Fight Mode", k:"edge", a:["A doorman who spots fake IDs","Known automated tools get slowed or challenged without you writing rules."], f:["Request|fingerprinted","Looks like bot?|challenge","Human|passes"], lab:"One toggle; watch Security Events.", lim:"Free toggle", trap:"Can break your own API clients and uptime checkers."},
+   {p:"Turnstile", k:"edge", a:["A CAPTCHA that doesn't make you click buses","The browser proves it's human quietly; your server double-checks the receipt."], f:["Form|widget runs","Token|sent with POST","Worker|verifies token"], lab:"Protect the 'shorten a link' form from spam.", lim:"Free; works on any site", trap:"Skipping server-side verification makes it useless."}
+  ]},
+  {n:11, t:"Zero Trust", d:"Private apps with no open ports and a login in front.", items:[
+   {p:"Tunnel", k:"edge", a:["A private staff entrance","Your laptop dials out to Cloudflare, so nothing at home needs an open door facing the internet."], f:["Laptop|cloudflared dials out","Cloudflare|holds tunnel","admin.yourdomain|reaches it"], lab:"Expose an admin app running on your laptop.", lim:"Free", trap:"Without Access in front, the tunnel is public to anyone."},
+   {p:"Access", k:"edge", a:["Badge check at the staff door","Before the door opens, you prove who you are with a one-time code to your email."], f:["Visitor|to /admin","Access|login + policy","Allowed|app opens"], lab:"Only your email can open /admin and the tunneled app.", lim:"Free up to 50 users", trap:"Zero Trust signup may ask for a card even on the free plan."}
+  ]},
+  {n:12, t:"Email", d:"An address on your domain, and code that reads incoming mail.", items:[
+   {p:"Email Routing", k:"edge", a:["A mail forwarding service","Letters to me@yourdomain.com get re-addressed to your Gmail."], f:["Sender|to me@domain","MX → Cloudflare|route rule","Your inbox|delivered"], lab:"me@yourdomain.com forwards to your real inbox.", lim:"Free", trap:"Receive only. Sending as that address needs another service."},
+   {p:"Email Workers", k:"compute", a:["A mailroom clerk who sorts by rule","Instead of forwarding, the clerk opens each letter, logs it and decides where it goes."], f:["Mail arrives|email()","Worker|parse + rules","D1 / forward|or reject"], lab:"File incoming mail into D1 and auto-reply.", lim:"Counts as Worker requests", trap:"Large attachments can hit memory and CPU limits."}
+  ]},
+  {n:13, t:"See everything", d:"Find out what happened without guessing.", items:[
+   {p:"Web Analytics", k:"edge", a:["A footfall counter at the door","Counts visitors and slow pages without cookies or tracking banners."], f:["Page load|beacon","Cloudflare|aggregates","Dashboard|visits, speed"], lab:"Traffic and Core Web Vitals for the front page.", lim:"Free", trap:"Ad blockers hide some visits; numbers run low."},
+   {p:"GraphQL Analytics API", k:"edge", a:["The store's raw sales ledger","Skip the summary charts and pull exact numbers into your own reports."], f:["API token|read-only","GraphQL query|by date","JSON|your own charts"], lab:"Build a stats page from your own zone and Worker data.", lim:"Free with rate limits", trap:"Free plans keep only a short history window."}
+  ]}
+ ]}
+];
+
+// Pocketbrain order: reuse each product card, regroup into the Paperbox modules, and give each its Paperbox job.
+const ALL = {}; PHASES.forEach(ph => ph.mods.forEach(m => m.items.forEach(i => ALL[i.p] = i)));
+const LAB = {
+ "Workers":"Pocketbrain's webhook, API and dashboard are one Worker.",
+ "Wrangler":"Create, deploy, tail and roll back Pocketbrain.",
+ "Vars and Secrets":"The Telegram bot token and webhook secret live here.",
+ "Workers Logs":"Trace a voice note that never got transcribed.",
+ "Static Assets":"The web dashboard and the landing page.",
+ "Workers Builds (Git CI)":"Public repo; every push deploys the bot and demo.",
+ "R2":"Every original voice file, in a private bucket.",
+ "D1":"One row per memo: transcript, tags, summary, date.",
+ "KV":"The allowlist (only your chat ID) and bot settings.",
+ "Queues":"The webhook answers Telegram instantly and queues the work.",
+ "Workflows":"Download, transcribe, tag, save. Each step retries alone.",
+ "Workers AI":"Whisper transcribes; a model writes tags and a summary.",
+ "Vectorize":"/search car finds the memo where you said 'the Honda'.",
+ "AI Gateway":"Log every AI call and cap daily use before the free allowance runs out.",
+ "Durable Objects":"Per-chat state and a daily quota on the public demo bot.",
+ "Cron Triggers":"Sunday digest of the week's memos, sent in Telegram.",
+ "DNS":"bot. for the webhook, brain. for the dashboard.",
+ "Proxy (orange cloud)":"WAF, cache and Access only apply on orange-cloud records.",
+ "SSL/TLS":"Telegram requires valid HTTPS for webhooks; use Full (strict).",
+ "Access":"Only your email can open the dashboard.",
+ "Tunnel":"A backup script on your laptop pulls a nightly export.",
+ "WAF custom rules":"Only Telegram's IP ranges may reach the webhook path.",
+ "Rate limiting":"Cap requests to the landing page's demo sign-up.",
+ "Turnstile":"Stops bots on the demo sign-up form.",
+ "Bot Fight Mode":"Try it, then see why it can block Telegram's own webhook calls.",
+ "Email Routing":"memo@yourdomain.com: forwarded emails become memos.",
+ "Email Workers":"Turns each email into a memo; sends the weekly digest to you.",
+ "Cache + Cache Rules":"Cache the landing page, never the dashboard or webhook.",
+ "Redirect + Transform Rules":"www → apex redirect; security headers on every response.",
+ "Web Analytics":"Who visits the landing page and tries the demo.",
+ "GraphQL Analytics API":"A stats page: memos processed, errors, AI usage."
+};
+Object.entries(LAB).forEach(([k,v]) => ALL[k].lab = v);
+const mod = (n,t,d,names) => ({n,t,d,items:names.map(x => ALL[x])});
+PHASES = [
+ {name:"Phase A", note:"No domain needed. Telegram talks to workers.dev, so the bot fully works here.", mods:[
+  mod(1,"Pocketbrain skeleton","Your first Worker, done properly.",["Workers","Wrangler","Vars and Secrets","Workers Logs"]),
+  mod(2,"Wire up Telegram","Create the bot, point its webhook at your Worker, add a small dashboard.",["Static Assets","Workers Builds (Git CI)"]),
+  mod(3,"Store memos","Audio, records and settings each go where they belong.",["R2","D1","KV"]),
+  mod(4,"Processing pipeline","Answer Telegram in under a second, do the slow work after.",["Queues","Workflows"]),
+  mod(5,"AI listens","Transcribe, tag, summarize, search by meaning.",["Workers AI","Vectorize","AI Gateway"]),
+  mod(6,"Per-chat state","Memory between messages, and a quota for the public demo.",["Durable Objects"]),
+  mod(7,"Digest and demo","Sunday digest, and a public demo bot. Buy your domain after this module.",["Cron Triggers"])
+ ]},
+ {name:"Phase B", note:"Needs a domain on Cloudflare. Optional for the bot, needed for the rest of the stack.", mods:[
+  mod(8,"Put it on your domain","bot. for the webhook, brain. for the dashboard.",["DNS","Proxy (orange cloud)","SSL/TLS"]),
+  mod(9,"Private by default","Your memos sit behind a login.",["Access","Tunnel"]),
+  mod(10,"Lock down the webhook","Only Telegram gets in; the public pages get defended.",["WAF custom rules","Rate limiting","Turnstile","Bot Fight Mode"]),
+  mod(11,"Email in","Forward an email and it becomes a memo.",["Email Routing","Email Workers"]),
+  mod(12,"Fast and tidy","Serve public pages from the edge; add headers and redirects.",["Cache + Cache Rules","Redirect + Transform Rules"]),
+  mod(13,"Measure and showcase","Numbers for you, a write-up and demo video for everyone else.",["Web Analytics","GraphQL Analytics API"])
+ ]}
+];
+
+const COLORS = {compute:["--accent","--accent-soft"], edge:["--edge","--edge-soft"], store:["--store","--store-soft"], ai:["--ai","--ai-soft"]};
+const LABEL = {compute:"compute", edge:"network · security", store:"storage", ai:"AI"};
+const esc = s => s.replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;");
+
+function flowSvg(steps, kind){
+  const [c, soft] = COLORS[kind];
+  const W = 300, bw = 92, gap = (W - 3*bw)/2, h = 52, y = 6;
+  let out = `<svg viewBox="0 0 ${W} 64" role="img" aria-label="${esc(steps.map(s=>s.replace('|',' ')).join(', then '))}">`;
+  steps.forEach((s, i) => {
+    const x = i*(bw+gap);
+    const mid = i === 1;
+    out += `<rect x="${x+.75}" y="${y}" width="${bw-1.5}" height="${h}" rx="8" fill="var(${mid?soft:'--surface'})" stroke="var(${c})" stroke-width="1.5"/>`;
+    const [a,b] = s.split("|");
+    const fit = (t, per) => t.length*per > bw-10 ? ` textLength="${bw-10}" lengthAdjust="spacingAndGlyphs"` : "";
+    out += `<text x="${x+bw/2}" y="${b? y+22 : y+31}" text-anchor="middle"${fit(a,6.6)} style="font:600 11px var(--body);fill:var(--fg)">${esc(a)}</text>`;
+    if (b) out += `<text x="${x+bw/2}" y="${y+38}" text-anchor="middle"${fit(b,5.6)} style="font:400 10px var(--body);fill:var(--muted)">${esc(b)}</text>`;
+    if (i < 2) {
+      const ax = x + bw + 2, bx = x + bw + gap - 3;
+      out += `<path d="M${ax} ${y+h/2} H${bx}" stroke="var(--muted)" stroke-width="1.5"/><path d="M${bx-5} ${y+h/2-4} L${bx} ${y+h/2} L${bx-5} ${y+h/2+4}" fill="none" stroke="var(--muted)" stroke-width="1.5"/>`;
+    }
+  });
+  return out + `</svg>`;
+}
+
+const jump = document.getElementById("jump"), main = document.getElementById("modules");
+let total = 0;
+PHASES.forEach(ph => {
+  const head = document.createElement("div");
+  head.className = "phase";
+  head.innerHTML = `<h2>${ph.name}</h2><span>${ph.note}</span>`;
+  main.appendChild(head);
+  ph.mods.forEach(m => {
+    jump.insertAdjacentHTML("beforeend", `<a href="#m${m.n}">M${m.n} ${esc(m.t)}</a>`);
+    const sec = document.createElement("section");
+    sec.className = "module"; sec.id = "m" + m.n;
+    sec.innerHTML = `<div class="mod-head"><span class="mod-num">MODULE ${String(m.n).padStart(2,"0")}</span><h3>${esc(m.t)}</h3><p>${esc(m.d)}</p></div>` +
+      `<div class="cards">` + m.items.map(it => { total++; return `
+        <article class="card">
+          <div class="card-top"><h4>${esc(it.p)}</h4><span class="tag ${it.k}">${LABEL[it.k]}</span></div>
+          <p class="analogy"><b>Think: ${esc(it.a[0])}.</b> ${esc(it.a[1])}</p>
+          <div class="flow">${flowSvg(it.f, it.k)}</div>
+          <dl>
+            <dt>In the lab</dt><dd>${esc(it.lab)}</dd>
+            <dt>Free tier</dt><dd>${esc(it.lim)}</dd>
+            <dt>Watch out</dt><dd class="trap">${esc(it.trap)}</dd>
+          </dl>
+        </article>`; }).join("") + `</div>`;
+    main.appendChild(sec);
+  });
+});
+</script>
+
+</body>
+</html>
