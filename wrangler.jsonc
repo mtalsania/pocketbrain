@@ -16,12 +16,28 @@
 	"kv_namespaces": [
 		{ "binding": "KV", "id": "8cc32ab3c95f406bbba03634b3a4aa76" }
 	],
+	"d1_databases": [
+		{
+			"binding": "DB",
+			"database_name": "pocketbrain",
+			"database_id": "bf18212c-9328-4836-9782-693d032b85d3",
+			"migrations_dir": "migrations"
+		}
+	],
 	"previews": {
 		"vars": {
 			"BOT_NAME": "Pocketbrain (preview)"
 		},
 		"kv_namespaces": [
 			{ "binding": "KV", "id": "939b181faa8545419f979ffc42585351" }
+		],
+		"d1_databases": [
+			{
+				"binding": "DB",
+				"database_name": "pocketbrain-preview",
+				"database_id": "7f5d9d84-ca6e-43fa-b5b4-cf37f278a8e7",
+				"migrations_dir": "migrations"
+			}
 		]
 	}
 }

@@ -2,23 +2,15 @@ export default {
   async fetch(req: Request, env: Env): Promise<Response> {
     const url = new URL(req.url);
 
-    // Health check: "is the Worker alive?"
     if (url.pathname === "/health") {
       return Response.json({ ok: true, bot: env.BOT_NAME });
     }
 
-    // Cloudflare attaches visitor metadata to every request as req.cf
     if (url.pathname === "/whoami") {
       const cf = req.cf ?? {};
-      return Response.json({
-        colo: cf.colo,       // the data center that served you
-        country: cf.country,
-        city: cf.city,
-        asn: cf.asn,         // your internet provider's network number
-      });
+      return Response.json({ colo: cf.colo, country: cf.country, city: cf.city, asn: cf.asn });
     }
 
-    // Proves the secret is loaded without ever revealing it
     if (url.pathname === "/secret-check") {
       return Response.json({ hasSecret: Boolean(env.WEBHOOK_SECRET) });
     }
@@ -39,30 +31,44 @@ export default {
       const allowed = await env.KV.get(`allow:${msg.chat.id}`);
       if (!allowed) {
         console.log(`Blocked chat ${msg.chat.id} (@${msg.from?.username ?? "unknown"})`);
-        return new Response("ok"); // "ok" so Telegram doesn't retry
+        return new Response("ok");
       }
 
-      // 4. Work out what kind of message it is
-      let reply: string;
-      if (msg.voice) {
-        reply = `🎙️ Got a ${msg.voice.duration}s voice note. (Transcription arrives in Module 5.)`;
-      } else if (msg.text) {
-        reply = `You said: ${msg.text}`;
-      } else {
-        reply = "I only understand text and voice notes for now.";
+      const kind = msg.voice ? "voice" : msg.text ? "text" : null;
+      if (!kind) {
+        await sendMessage(env, msg.chat.id, "I only understand text and voice notes for now.");
+        return new Response("ok");
       }
 
-      // 5. Reply through Telegram's API
-      await fetch(`https://api.telegram.org/bot${env.TELEGRAM_BOT_TOKEN}/sendMessage`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ chat_id: msg.chat.id, text: reply }),
-      });
+      // 4. Save the memo. update_id is UNIQUE, so a Telegram retry is ignored.
+      const result = await env.DB.prepare(
+        "INSERT OR IGNORE INTO memos (chat_id, update_id, kind, text, duration_s, file_id) VALUES (?, ?, ?, ?, ?, ?)"
+      )
+        .bind(msg.chat.id, update.update_id, kind, msg.text ?? null, msg.voice?.duration ?? null, msg.voice?.file_id ?? null)
+        .run();
 
-      // 6. Tell Telegram "received", otherwise it retries
+      if (result.meta.changes === 0) {
+        console.log(`Duplicate update ${update.update_id}, skipped`);
+        return new Response("ok"); // already saved and answered once
+      }
+
+      // 5. Confirm with the memo number
+      const id = result.meta.last_row_id;
+      const reply = kind === "voice"
+        ? `🎙️ Saved memo #${id}, a ${msg.voice.duration}s voice note. (Transcription arrives in Module 5.)`
+        : `📝 Saved memo #${id}.`;
+      await sendMessage(env, msg.chat.id, reply);
       return new Response("ok");
     }
 
     return new Response("Not found", { status: 404 });
   },
 };
+
+async function sendMessage(env: Env, chatId: number, text: string) {
+  await fetch(`https://api.telegram.org/bot${env.TELEGRAM_BOT_TOKEN}/sendMessage`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ chat_id: chatId, text }),
+  });
+}
