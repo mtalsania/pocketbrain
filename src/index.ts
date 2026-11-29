@@ -54,6 +54,13 @@ export default {
 
       // 5. Tell Telegram "received" — otherwise it retries
       return new Response("ok");
+
+      // Allowlist: only chat IDs stored in KV get answers
+      const allowed = await env.KV.get(`allow:${msg.chat.id}`);
+      if (!allowed) {
+        console.log(`Blocked chat ${msg.chat.id} (@${msg.from?.username ?? "unknown"})`);
+        return new Response("ok"); // "ok" so Telegram doesn't retry
+      }
     }
 
     return new Response("Not found", { status: 404 });

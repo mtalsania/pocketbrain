@@ -1,11 +1,31 @@
 {
-  "$schema": "node_modules/wrangler/config-schema.json",
-  "name": "pocketbrain",
-  "main": "src/index.ts",
-  "compatibility_date": "2026-11-27",
-  "observability": { "enabled": true },
-  "upload_source_maps": true,
-  "vars": { "BOT_NAME": "Pocketbrain" },
-  "assets": { "directory": "./public" },
-  "previews": { "vars": { "BOT_NAME": "Pocketbrain (preview)" } }
+	"$schema": "node_modules/wrangler/config-schema.json",
+	"name": "pocketbrain",
+	"main": "src/index.ts",
+	"compatibility_date": "2026-11-27",
+	"observability": {
+		"enabled": true
+	},
+	"upload_source_maps": true,
+	"vars": {
+		"BOT_NAME": "Pocketbrain"
+	},
+	"assets": {
+		"directory": "./public"
+	},
+	"previews": {
+		"vars": {
+			"BOT_NAME": "Pocketbrain (preview)"
+		}
+	},
+	"kv_namespaces": [
+		{
+			"binding": "KV",
+			"id": "8cc32ab3c95f406bbba03634b3a4aa76"
+		},
+		{
+			"binding": "KV_PREVIEW",
+			"id": "939b181faa8545419f979ffc42585351"
+		}
+	]
 }
