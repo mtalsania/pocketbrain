@@ -167,4 +167,9 @@ dist
 .wrangler/
 
 '/Users/mihirtalsania/pocketbrain/Pocketbrain Debrief Modules 1 and 2.pdf'
+<<<<<<< Updated upstream
 
+=======
+>>>>>>> Stashed changes
+.DS_Store
+*.pdf
