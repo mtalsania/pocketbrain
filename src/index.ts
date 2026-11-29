@@ -49,14 +49,26 @@ export default {
 
       if (result.meta.changes === 0) {
         console.log(`Duplicate update ${update.update_id}, skipped`);
-        return new Response("ok"); // already saved and answered once
+        return new Response("ok");
       }
 
-      // 5. Confirm with the memo number
+      // 5. Voice notes: copy the audio into R2
       const id = result.meta.last_row_id;
-      const reply = kind === "voice"
-        ? `🎙️ Saved memo #${id}, a ${msg.voice.duration}s voice note. (Transcription arrives in Module 5.)`
-        : `📝 Saved memo #${id}.`;
+      let reply: string;
+      if (kind === "voice") {
+        try {
+          const key = await saveVoice(env, msg.chat.id, id, msg.voice.file_id);
+          await env.DB.prepare("UPDATE memos SET r2_key = ? WHERE id = ?").bind(key, id).run();
+          reply = `🎙️ Saved memo #${id}, a ${msg.voice.duration}s voice note, audio stored. (Transcription arrives in Module 5.)`;
+        } catch (err) {
+          console.log(`Audio save failed for memo ${id}: ${err}`);
+          reply = `🎙️ Saved memo #${id}, but storing the audio failed. Check the logs.`;
+        }
+      } else {
+        reply = `📝 Saved memo #${id}.`;
+      }
+
+      // 6. Confirm
       await sendMessage(env, msg.chat.id, reply);
       return new Response("ok");
     }
@@ -71,4 +83,27 @@ async function sendMessage(env: Env, chatId: number, text: string) {
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({ chat_id: chatId, text }),
   });
+}
+
+// Download a voice note from Telegram and store it in R2. Returns the R2 key.
+async function saveVoice(env: Env, chatId: number, memoId: number, fileId: string): Promise<string> {
+  // a. Ask Telegram where the file is
+  const infoRes = await fetch(
+    `https://api.telegram.org/bot${env.TELEGRAM_BOT_TOKEN}/getFile?file_id=${encodeURIComponent(fileId)}`
+  );
+  const info: any = await infoRes.json();
+  if (!info.ok) throw new Error(`getFile failed: ${info.description}`);
+
+  // b. Download it. This URL contains the bot token, so never log it.
+  const fileRes = await fetch(`https://api.telegram.org/file/bot${env.TELEGRAM_BOT_TOKEN}/${info.result.file_path}`);
+  if (!fileRes.ok) throw new Error(`download failed: HTTP ${fileRes.status}`);
+  const audio = await fileRes.arrayBuffer();
+
+  // c. Store it in R2, in a folder per chat
+  const key = `voice/${chatId}/${memoId}.ogg`;
+  await env.AUDIO.put(key, audio, {
+    httpMetadata: { contentType: "audio/ogg" },
+    customMetadata: { telegramFileId: fileId },
+  });
+  return key;
 }

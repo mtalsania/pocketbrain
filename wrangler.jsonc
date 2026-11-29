@@ -24,6 +24,9 @@
 			"migrations_dir": "migrations"
 		}
 	],
+	"r2_buckets": [
+		{ "binding": "AUDIO", "bucket_name": "pocketbrain-audio" }
+	],
 	"previews": {
 		"vars": {
 			"BOT_NAME": "Pocketbrain (preview)"
@@ -38,6 +41,9 @@
 				"database_id": "7f5d9d84-ca6e-43fa-b5b4-cf37f278a8e7",
 				"migrations_dir": "migrations"
 			}
+		],
+		"r2_buckets": [
+			{ "binding": "AUDIO", "bucket_name": "pocketbrain-audio-preview" }
 		]
 	}
 }
