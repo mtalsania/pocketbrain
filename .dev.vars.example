@@ -1,1 +1,2 @@
 WEBHOOK_SECRET=local-test-only
+TELEGRAM_BOT_TOKEN=dummy-local-token
