@@ -1,1 +1,2 @@
 -- Migration number: 0002 	 2026-11-29T15:03:12.187Z
+ALTER TABLE memos ADD COLUMN r2_key TEXT;
