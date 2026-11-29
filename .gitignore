@@ -165,3 +165,6 @@ dist
 .env*
 !.env.example
 .wrangler/
+
+'/Users/mihirtalsania/pocketbrain/Pocketbrain Debrief Modules 1 and 2.pdf'
+
